@@ -1230,7 +1230,7 @@ async function pageNilai(v) {
     S.pilihNilai = $('#sel-km').value;
     const [kelas_id, mapel_id] = S.pilihNilai.split(':').map(Number);
     const o = semua.find(x => x.key === S.pilihNilai);
-    const mode = o.punya_sub ? 'induk' : o.induk_id ? 'sub' : 'penuh';   // induk: nilai dari sub-mapel; sub: elemen tanpa capaian
+    const mode = o.punya_sub ? 'induk' : o.induk_id ? 'sub' : 'penuh';   // induk: nilai dari sub-mapel; sub: elemen (capaiannya digabung ke mapel induk saat cetak)
     const box = $('#nilai-box'); box.innerHTML = loading();
     try {
       const res = await api.rpc('nilai_kelas', { p_token: tok(), p_kelas_id: kelas_id, p_mapel_id: mapel_id });
@@ -1239,7 +1239,7 @@ async function pageNilai(v) {
       const inp = (attr, val, w = 54) => `<input class="input input-sm" style="min-width:${w}px;width:${w}px;padding:6px 5px;text-align:center" type="number" min="0" max="100" step="0.01" ${attr} value="${val ?? ''}">`;
       const komponen = mode !== 'induk';
       const head = komponen
-        ? `<tr><th class="num" rowspan="2">No</th><th rowspan="2">Nama Siswa</th>${CPK.map((k, i) => `<th colspan="3" style="text-align:center">CP ${i + 1}</th>`).join('')}<th rowspan="2">Rata² CP</th><th rowspan="2">STS</th><th rowspan="2">SAS</th><th rowspan="2">Nilai Rapor</th><th rowspan="2">Predikat</th>${mode === 'penuh' ? '<th rowspan="2" style="min-width:260px">Capaian Pembelajaran</th>' : ''}</tr>
+        ? `<tr><th class="num" rowspan="2">No</th><th rowspan="2">Nama Siswa</th>${CPK.map((k, i) => `<th colspan="3" style="text-align:center">CP ${i + 1}</th>`).join('')}<th rowspan="2">Rata² CP</th><th rowspan="2">STS</th><th rowspan="2">SAS</th><th rowspan="2">Nilai Rapor</th><th rowspan="2">Predikat</th><th rowspan="2" style="min-width:260px">Capaian Pembelajaran</th></tr>
            <tr>${CPK.map(() => '<th>S1</th><th>S2</th><th>S3</th>').join('')}</tr>`
         : `<tr><th class="num">No</th><th>Nama Siswa</th><th>Nilai Rapor</th><th>Predikat</th><th style="min-width:300px">Capaian Pembelajaran</th></tr>`;
       const baris = (r, i) => komponen
@@ -1247,14 +1247,14 @@ async function pageNilai(v) {
             ${CPK.map(k => [0, 1, 2].map(x => `<td style="padding:6px 3px">${inp(`data-f="${k}" data-x="${x}"`, ((r.formatif || {})[k] || [])[x])}</td>`).join('')).join('')}
             <td class="ctr" data-rcp style="text-align:center;font-weight:700">${bulat(rataCP(r.formatif)) ?? '-'}</td>
             <td>${inp('data-sts', r.sts)}</td><td>${inp('data-sas', r.sas)}</td><td>${inp('data-n readonly tabindex="-1" title="Otomatis: rata-rata semua nilai" style="background:rgba(16,185,129,.08);font-weight:700"', bulat(nilaiRapor(r)) ?? '', 64)}</td>
-            <td data-p>${predikat(bulat(nilaiRapor(r)))}</td>${mode === 'penuh' ? `<td><textarea class="input input-sm" rows="2" data-c>${esc(r.capaian)}</textarea></td>` : ''}</tr>`
+            <td data-p>${predikat(bulat(nilaiRapor(r)))}</td><td><textarea class="input input-sm" rows="2" data-c>${esc(r.capaian)}</textarea></td></tr>`
         : `<tr data-id="${r.siswa_id}"><td class="num">${i + 1}</td><td><b>${esc(r.nama)}</b><div class="small muted">${esc(r.nisn)}</div></td>
             <td>${inp('data-n placeholder="otomatis"', r.nilai_akhir, 90)}</td><td data-p>${predikat(NUM(r.nilai_akhir))}</td><td><textarea class="input input-sm" rows="2" data-c>${esc(r.capaian)}</textarea></td></tr>`;
       box.innerHTML = `${true ? `<div class="card glass"><div class="card-head"><div><h3>Capaian Pembelajaran (CP)</h3><div class="small muted">${mode === 'sub' ? 'CP untuk elemen/sub-mapel ini' : 'Dipakai untuk menyusun capaian otomatis'}</div></div><div class="spacer"></div><button class="btn btn-ghost" id="btn-pilih-cp"><i data-lucide="list-checks"></i> Pilih dari Daftar CP</button></div>
           <div class="stack" style="gap:10px">${CPK.map((k, i) => `<div class="field"><label>CP ${i + 1}</label><textarea class="input" rows="2" data-cpdesk="${k}" placeholder="Ketik atau klik Pilih dari Daftar CP">${esc(cp[k])}</textarea></div>`).join('')}</div></div>` : ''}
         <div class="card glass"><div class="card-head"><div><h3>${o.induk ? esc(o.induk) + ' › ' : ''}${esc(o.mapel)}</h3><div class="small muted">${esc(o.kelas)} · ${data.length} siswa · Nilai 0–100${mode === 'induk' ? ' · Mapel ini punya sub-mapel: Nilai Rapor dikosongkan = rata-rata nilai sub-mapel' : ' · Nilai Rapor otomatis = rata-rata semua nilai (S1–S3 CP1–CP3, STS, SAS)'}</div></div><div class="spacer"></div>
           <div class="toolbar">${komponen ? '<button class="btn btn-ghost" id="btn-tpl" title="Unduh file Excel berisi daftar siswa kelas ini untuk diisi nilainya"><i data-lucide="download"></i> Download Template</button>' : ''}${komponen ? '<label class="btn btn-ghost" style="margin:0"><i data-lucide="file-spreadsheet"></i> Impor Form Excel<input type="file" accept=".xlsx,.xls" id="imp-xls" hidden></label>' : ''}
-            ${mode !== 'sub' ? '<button class="btn btn-ghost" id="btn-auto"><i data-lucide="sparkles"></i> Capaian Otomatis</button>' : ''}<button class="btn btn-primary" id="btn-sv"><i data-lucide="save"></i> Simpan Nilai</button></div></div>
+            <button class="btn btn-ghost" id="btn-auto"><i data-lucide="sparkles"></i> Capaian Otomatis</button><button class="btn btn-primary" id="btn-sv"><i data-lucide="save"></i> Simpan Nilai</button></div></div>
           <div class="table-wrap"><table class="tbl nilai-tbl"><thead>${head}</thead><tbody>${data.map(baris).join('')}</tbody></table></div></div>`;
       icons();
       $('#btn-pilih-cp').onclick = () => pilihDaftarCP(o, isi => CPK.forEach((k, i) => { const el = $(`[data-cpdesk="${k}"]`, box); if (el) el.value = isi[i] ?? ''; }));
@@ -1512,7 +1512,15 @@ function htmlRaporSemester(d) {
   const mapel = susunMapel(d.nilai);
   // nilai rapor: isian guru, atau dihitung dari komponen; mapel induk = rata-rata sub-mapelnya
   const nRapor = m => m.sub && m.sub.length ? (NUM(m.nilai_akhir) ?? rata(m.sub.map(nRapor))) : (bulat(nilaiRapor(m)) ?? NUM(m.nilai_akhir));
-  const nilaiRows = mapel.map((m, i) => `<tr><td class="ctr">${i + 1}</td><td>${esc(m.mapel)}</td><td class="ctr">${angka(nRapor(m)) || '-'}</td><td class="cap">${esc(m.capaian || '-')}</td></tr>`).join('');
+  // capaian: isian guru; mapel induk tanpa capaian sendiri = gabungan capaian sub-mapelnya (atau otomatis dari nilai)
+  const capRapor = m => {
+    const own = String(m.capaian || '').trim();
+    if (own || !(m.sub && m.sub.length)) return own;
+    const gab = m.sub.map(capRapor).filter(Boolean).join(' ');
+    const n = nRapor(m);
+    return gab || (n != null ? capaianOtomatis(n, m.mapel) : '');
+  };
+  const nilaiRows = mapel.map((m, i) => `<tr><td class="ctr">${i + 1}</td><td>${esc(m.mapel)}</td><td class="ctr">${angka(nRapor(m)) || '-'}</td><td class="cap">${esc(capRapor(m) || '-')}</td></tr>`).join('');
   const daftar = (judul, kolom, isi) => {
     const r = pecahBaris(isi);
     return `<table class="nil blok"><thead><tr><th style="width:34px">No</th><th style="width:45%">${judul}</th><th>${kolom}</th></tr></thead><tbody>
