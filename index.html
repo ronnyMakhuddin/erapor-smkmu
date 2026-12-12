@@ -269,7 +269,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 @media (max-width:420px){.grid-4{grid-template-columns:1fr 1fr}.stat{padding:14px}.stat-val{font-size:20px}}
 
 @media print{
-  @page{size:A4;margin:12mm}
+  @page{margin:12mm}
   body{background:#fff}
   html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .app-root,#toast,.modal-wrap{display:none!important}
@@ -599,7 +599,7 @@ const api = IS_PREVIEW ? prevApi : realApi;
 // Watermark memakai logo resolusi tinggi (512px) agar tajam saat dicetak; jika file tidak ada, kembali ke logo bawaan.
 const LOGO_WM = 'logo.png';
 // Ukuran kertas cetak: A4 (210x297 mm) atau F4/Folio (215x330 mm)
-const KERTAS = { A4: { label: 'A4 (210 × 297 mm)', size: 'A4', tinggi: 1031 }, F4: { label: 'F4 / Folio (215 × 330 mm)', size: '215mm 330mm', tinggi: 1156 } };
+const KERTAS = { A4: { label: 'A4 (210 × 297 mm)', size: 'A4', tinggi: 1031 }, F4: { label: 'F4 / Folio (215 × 330 mm)', size: '', tinggi: 1156 } };
 function kertasAktif() { const k = localStorage.getItem('erapor-kertas'); return KERTAS[k] ? k : 'A4'; }
 const S = { user: null, page: null, guru: null, taAktif: null, jenis: 'AKHIR', logo: LOGO_DEFAULT };
 function terapkanLogo(src) {
@@ -1569,7 +1569,9 @@ function cetak(html) {
   const k = KERTAS[kertasAktif()];
   let st = document.getElementById('gaya-kertas');
   if (!st) { st = document.createElement('style'); st.id = 'gaya-kertas'; document.head.appendChild(st); }
-  st.textContent = `@media print{@page{size:${k.size};margin:12mm}#print-area .paper.sampul .bingkai{min-height:${k.tinggi}px}#print-area .paper.idsek{min-height:${k.tinggi}px}}`;
+  // F4 sengaja tanpa 'size': jika ukuran dipaksa, Chrome mengecilkan halaman ke kertas bawaan printer (A4) sehingga margin berubah.
+  // Tanpa 'size', pengguna memilih kertas F4/Folio di jendela cetak dan margin tetap 12 mm seperti A4.
+  st.textContent = `@media print{@page{${k.size ? `size:${k.size};` : ''}margin:12mm}#print-area .paper.sampul .bingkai{min-height:${k.tinggi}px}#print-area .paper.idsek{min-height:${k.tinggi}px}}`;
   const pa = $('#print-area'); pa.innerHTML = html;
   // Watermark logo (ukuran sama seperti di layar) di SETIAP halaman cetak (elemen fixed diulang per halaman oleh browser),
   // beserta pola teks nama sekolah memenuhi halaman sampai bawah. Sampul & identitas sekolah menutupinya.
@@ -1585,7 +1587,7 @@ function cetak(html) {
   Promise.race([Promise.all(imgs.map(im => new Promise(ok => { im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); }))), new Promise(ok => setTimeout(ok, 2500))])
     .then(() => setTimeout(() => window.print(), 150));
 }
-function pilihKertasHtml() { return `<div class="field"><label>Ukuran Kertas</label><select class="input" id="sel-kertas">${Object.entries(KERTAS).map(([k, o]) => `<option value="${k}" ${kertasAktif() === k ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`; }
+function pilihKertasHtml() { return `<div class="field"><label>Ukuran Kertas</label><select class="input" id="sel-kertas">${Object.entries(KERTAS).map(([k, o]) => `<option value="${k}" ${kertasAktif() === k ? 'selected' : ''}>${o.label}</option>`).join('')}</select><div class="small muted" style="margin-top:4px">Untuk F4: di jendela cetak pilih Ukuran kertas F4/Folio, Skala 100%.</div></div>`; }
 
 async function lihatRapor(siswaId, taId, jenis, apa = 'rapor') {
   const m = modal({ title: 'Pratinjau Rapor', wide: true, body: '<div style="display:grid;place-items:center;padding:40px"><span class="spin dark"></span></div>',
@@ -1637,7 +1639,7 @@ async function pageRapor(v) {
   pj.bind(v);
   $('#sel-k').onchange = muat;
   $('#sel-apa').onchange = e => { S.pilihCetak = e.target.value; };
-  $('#sel-kertas').onchange = e => { localStorage.setItem('erapor-kertas', e.target.value); toast('Ukuran kertas: ' + KERTAS[e.target.value].label, 'info'); };
+  $('#sel-kertas').onchange = e => { localStorage.setItem('erapor-kertas', e.target.value); toast(e.target.value === 'F4' ? 'F4 dipilih. Di jendela cetak, pilih Ukuran kertas F4/Folio dan Skala 100%.' : 'Ukuran kertas: ' + KERTAS[e.target.value].label, 'info'); };
   await muat();
 }
 
