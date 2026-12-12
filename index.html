@@ -1073,6 +1073,8 @@ const katalogCP = async () => DAFTAR_CP;
 const _kataCP = t => String(t || '').toLowerCase().replace(/dasar-dasar|smk\/mak/g, ' ').replace(/\bdesign\b/g, 'desain').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !['dan', 'serta', 'untuk', 'pada', 'yang', 'dalam', 'menerapkan', 'memahami', 'menganalisis', 'membuat', 'melakukan', 'mengelola'].includes(w));
 const _cocokCP = (nama, d) => { const A = _kataCP(nama), B = new Set(_kataCP(d.mapel + ' ' + (d.alias || ''))); return A.length ? A.filter(w => B.has(w)).length / A.length : 0; };
 const _skorCP = (a, b) => { const A = _kataCP(a), B = new Set(_kataCP(b)); if (!A.length || !B.size) return 0; return A.filter(w => B.has(w)).length / Math.max(A.length, B.size); };
+// Mapel yang di SMK hanya diajarkan di kelas X: CP Fase F ikut ditampilkan untuk kelas X.
+const CP_FASE_F_DI_KELAS_X = ['Informatika'];
 async function pilihDaftarCP(o, onPakai) {
   let data;
   try { data = await katalogCP(); } catch (e) { return toast(errMsg(e), 'err'); }
@@ -1095,7 +1097,7 @@ async function pilihDaftarCP(o, onPakai) {
   const W = m.el, urut = [];
   const isiBlok = () => {
     const q = $('[data-cari]', W).value.trim().toLowerCase(), f = $('[data-fase]', W).value;
-    let daftar = data.map((d, i) => ({ d, i })).filter(x => !f || x.d.fase === f || !data.some(y => y.mapel === x.d.mapel && y.fase === f));
+    let daftar = data.map((d, i) => ({ d, i })).filter(x => !f || x.d.fase === f || !data.some(y => y.mapel === x.d.mapel && y.fase === f) || (f === 'E' && CP_FASE_F_DI_KELAS_X.includes(x.d.mapel)));
     if (q) daftar = daftar.map(x => ({ ...x, s: _cocokCP(q, x.d) + (x.d.mapel.toLowerCase().includes(q) ? 1 : 0) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
     else daftar.sort((a, b) => ((skor[b.i] > 0.05 ? skor[b.i] : 0) - (skor[a.i] > 0.05 ? skor[a.i] : 0)) || a.d.mapel.localeCompare(b.d.mapel));
     if (!daftar.some(x => x.i === pilihBlok)) pilihBlok = daftar.length ? daftar[0].i : -1;
