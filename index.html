@@ -182,7 +182,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .paper{background:#fff;color:#000;padding:28px 32px;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.35;max-width:820px;margin:0 auto;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .paper + .paper{margin-top:20px}
 .paper > *{position:relative;z-index:1}
-.paper > img.wm{position:absolute;z-index:0;left:50%;top:32%;width:52%;transform:translateX(-50%);opacity:.07;pointer-events:none}
+.paper > img.wm{position:absolute;z-index:0;left:50%;top:32%;width:52%;transform:translateX(-50%);opacity:.14;filter:contrast(1.15);image-rendering:high-quality;pointer-events:none}
 .paper table{width:100%;border-collapse:collapse}
 .paper .nil{margin-top:10px}
 .paper .nil th,.paper .nil td{border:1px solid #000;padding:4px 6px;vertical-align:top}
@@ -271,6 +271,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff}
+  html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .app-root,#toast,.modal-wrap{display:none!important}
   #print-area{display:block}
   #print-area .paper{box-shadow:none;border-radius:0;padding:0;max-width:none;overflow:visible;page-break-after:always}
@@ -589,6 +590,11 @@ const api = IS_PREVIEW ? prevApi : realApi;
 // ====================================================================
 //  STATE & NAVIGASI
 // ====================================================================
+// Watermark memakai logo resolusi tinggi (512px) agar tajam saat dicetak; jika file tidak ada, kembali ke logo bawaan.
+const LOGO_WM = 'logo.png';
+// Ukuran kertas cetak: A4 (210x297 mm) atau F4/Folio (215x330 mm)
+const KERTAS = { A4: { label: 'A4 (210 × 297 mm)', size: 'A4', tinggi: 980 }, F4: { label: 'F4 / Folio (215 × 330 mm)', size: '215mm 330mm', tinggi: 1105 } };
+function kertasAktif() { const k = localStorage.getItem('erapor-kertas'); return KERTAS[k] ? k : 'A4'; }
 const S = { user: null, page: null, guru: null, taAktif: null, jenis: 'AKHIR', logo: LOGO_DEFAULT };
 function terapkanLogo(src) {
   S.logo = src || LOGO_DEFAULT;
@@ -1400,7 +1406,7 @@ function susunMapel(nilai) {
 
 function latarRapor(sk) {
   const t = String(sk.nama || 'SMK Mambaul Ulum').toUpperCase() + ' * ';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="26"><text x="0" y="17" font-family="Arial" font-size="12" font-weight="700" fill="#000" fill-opacity="0.045">${esc(t)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="26"><text x="0" y="17" font-family="Arial" font-size="12" font-weight="700" fill="#000" fill-opacity="0.09">${esc(t)}</text></svg>`;
   return `background-image:url('data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}')`;
 }
 
@@ -1440,7 +1446,7 @@ function htmlIdentitasSiswa(d) {
   const head = (n, l) => `<tr>${no(n, l)}<td></td><td></td></tr>`;
   const ttl = [s.tempat_lahir, s.tanggal_lahir ? tglIndo(s.tanggal_lahir) : ''].filter(Boolean).join(', ');
   const tgl = d.jenis === 'UTS' ? ta.tanggal_uts : ta.tanggal_rapor;
-  return `<div class="paper idsis" style="${latarRapor(sk)}"><img class="wm" src="${sk.logo || S.logo}" alt="">
+  return `<div class="paper idsis" style="${latarRapor(sk)}"><img class="wm" src="${sk.logo || LOGO_WM}" alt="">
     <div class="judul">IDENTITAS DIRI PESERTA DIDIK</div>
     <table>
       ${r(1, 'Nama Peserta Didik (Lengkap)', UP(s.nama))}${r(2, 'Nomor Induk Siswa Nasional (NISN)', s.nisn)}${r(3, 'Tempat, Tanggal Lahir', ttl)}
@@ -1490,7 +1496,7 @@ function htmlRaporUTS(d) {
     } else body += `<tr><td class="ctr">${no}</td><td>${esc(m.mapel)}</td>${sel(m)}</tr>`;
   }
   const kv = (a, b) => `<tr><td style="width:110px">${a}</td><td>${b}</td></tr>`;
-  return `<div class="paper rapor" style="${latarRapor(sk)}"><img class="wm" src="${sk.logo || S.logo}" alt="">
+  return `<div class="paper rapor" style="${latarRapor(sk)}"><img class="wm" src="${sk.logo || LOGO_WM}" alt="">
     <table class="uts-head"><tr><td class="l"><img src="${sk.logo || S.logo}" alt=""><div>${esc((sk.nama || 'SMK Mambaul Ulum').toUpperCase())}</div></td>
       <td class="r"><div class="t">LAPORAN HASIL BELAJAR TENGAH SEMESTER</div><div class="s">TAHUN PELAJARAN ${esc(ta.nama)}</div></td></tr></table>
     <table class="ident2"><tr><td><table>${kv('Nama', esc(s.nama))}${kv('NISN', esc(s.nisn || '-'))}${kv('No. Induk', esc(s.nis || '-'))}</table></td>
@@ -1534,7 +1540,7 @@ function htmlRaporSemester(d) {
       ${tingkat === 'XII'
         ? `${coret('Lulus', kep === 'Lulus')} / ${coret('Tidak Lulus', kep === 'Tidak Lulus')}*)`
         : `${coret('Naik', kep === 'Naik Kelas')} / ${coret('Tinggal', kep === 'Tinggal Kelas')}*) ke kelas ${esc(TINGKAT_BERIKUT[tingkat] || '....')} ( ${esc(TINGKAT_KATA[TINGKAT_BERIKUT[tingkat]] || '....')} )`}<br><i>*) coret yang tidak perlu</i></td></tr></table>`;
-  return `<div class="paper rapor" style="${latarRapor(sk)}"><img class="wm" src="${sk.logo || S.logo}" alt="">
+  return `<div class="paper rapor" style="${latarRapor(sk)}"><img class="wm" src="${sk.logo || LOGO_WM}" alt="">
     <table class="halaman"><thead><tr><td>${ident}<div class="garis-id"></div></td></tr></thead><tbody><tr><td>
       <table class="nil"><thead><tr><th colspan="4" class="judul">LAPORAN HASIL BELAJAR</th></tr>
         <tr><th style="width:34px">No</th><th style="width:30%">Mata Pelajaran</th><th style="width:62px">Nilai Akhir</th><th>Capaian Pembelajaran</th></tr></thead>
@@ -1553,7 +1559,18 @@ function htmlRaporSemester(d) {
   </div>`;
 }
 
-function cetak(html) { $('#print-area').innerHTML = html; setTimeout(() => window.print(), 150); }
+function cetak(html) {
+  const k = KERTAS[kertasAktif()];
+  let st = document.getElementById('gaya-kertas');
+  if (!st) { st = document.createElement('style'); st.id = 'gaya-kertas'; document.head.appendChild(st); }
+  st.textContent = `@media print{@page{size:${k.size};margin:12mm}.paper.sampul .bingkai{min-height:${k.tinggi}px}}`;
+  const pa = $('#print-area'); pa.innerHTML = html;
+  $$('img.wm', pa).forEach(im => { im.onerror = () => { im.onerror = null; im.src = S.logo; }; });
+  const imgs = $$('img', pa).filter(im => !im.complete);
+  Promise.race([Promise.all(imgs.map(im => new Promise(ok => { im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); }))), new Promise(ok => setTimeout(ok, 2500))])
+    .then(() => setTimeout(() => window.print(), 150));
+}
+function pilihKertasHtml() { return `<div class="field"><label>Ukuran Kertas</label><select class="input" id="sel-kertas">${Object.entries(KERTAS).map(([k, o]) => `<option value="${k}" ${kertasAktif() === k ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`; }
 
 async function lihatRapor(siswaId, taId, jenis, apa = 'rapor') {
   const m = modal({ title: 'Pratinjau Rapor', wide: true, body: '<div style="display:grid;place-items:center;padding:40px"><span class="spin dark"></span></div>',
@@ -1574,6 +1591,7 @@ async function pageRapor(v) {
   const pj = pilihJenis(() => muat());
   v.innerHTML = `<div class="card glass">${pj.html}<div class="form-grid">
       <div class="field"><label>Kelas</label><select class="input" id="sel-k">${kelas.map(k => `<option value="${k.id}" ${S.pilihKelas == k.id ? 'selected' : ''}>${esc(k.nama)}</option>`).join('')}</select></div>
+      ${pilihKertasHtml()}
       <div class="field"><label>Yang Dicetak</label><select class="input" id="sel-apa">${JENIS_CETAK.map(([k, l]) => `<option value="${k}" ${S.pilihCetak === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Tahun Ajaran / Semester</label><select class="input" id="sel-ta">${taList.map(t => `<option value="${t.id}" ${t.id === taDef ? 'selected' : ''}>${esc(t.nama)} — ${esc(t.semester)}${t.aktif ? ' (aktif)' : ''}</option>`).join('')}</select></div>
     </div></div><div id="rap-box" style="margin-top:16px"></div>`;
@@ -1604,6 +1622,7 @@ async function pageRapor(v) {
   pj.bind(v);
   $('#sel-k').onchange = muat;
   $('#sel-apa').onchange = e => { S.pilihCetak = e.target.value; };
+  $('#sel-kertas').onchange = e => { localStorage.setItem('erapor-kertas', e.target.value); toast('Ukuran kertas: ' + KERTAS[e.target.value].label, 'info'); };
   await muat();
 }
 
@@ -1676,7 +1695,7 @@ async function pagePengaturan(v) {
   };
   $('#logo-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { await simpanLogo(await kecilkanGambar(f)); } catch (er) { toast(errMsg(er), 'err'); }
+    try { await simpanLogo(await kecilkanGambar(f, 600)); } catch (er) { toast(errMsg(er), 'err'); }
   };
   $('#logo-reset').onclick = e => busy(e.currentTarget, () => simpanLogo(null));
   $('#btn-sk').onclick = e => busy(e.currentTarget, async () => {
