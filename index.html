@@ -277,7 +277,13 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   #print-area .paper{box-shadow:none;border-radius:0;padding:0;max-width:none;overflow:visible;page-break-after:always}
   #print-area .paper:last-child{page-break-after:auto}
   #print-area .paper + .paper{margin-top:0}
+  #print-area .paper > img.wm{display:none}
+  #print-area .paper.rapor,#print-area .paper.idsis{background:none!important}
+  #print-area .paper.sampul,#print-area .paper.idsek{z-index:2;background:#fff}
+  #wm-hal{display:block!important}
 }
+#wm-hal{display:none;position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#wm-hal img{position:absolute;left:50%;top:32%;width:52%;transform:translateX(-50%);opacity:.14;filter:contrast(1.15)}
 </style>
 </head>
 <body>
@@ -593,7 +599,7 @@ const api = IS_PREVIEW ? prevApi : realApi;
 // Watermark memakai logo resolusi tinggi (512px) agar tajam saat dicetak; jika file tidak ada, kembali ke logo bawaan.
 const LOGO_WM = 'logo.png';
 // Ukuran kertas cetak: A4 (210x297 mm) atau F4/Folio (215x330 mm)
-const KERTAS = { A4: { label: 'A4 (210 × 297 mm)', size: 'A4', tinggi: 980 }, F4: { label: 'F4 / Folio (215 × 330 mm)', size: '215mm 330mm', tinggi: 1105 } };
+const KERTAS = { A4: { label: 'A4 (210 × 297 mm)', size: 'A4', tinggi: 1031 }, F4: { label: 'F4 / Folio (215 × 330 mm)', size: '215mm 330mm', tinggi: 1156 } };
 function kertasAktif() { const k = localStorage.getItem('erapor-kertas'); return KERTAS[k] ? k : 'A4'; }
 const S = { user: null, page: null, guru: null, taAktif: null, jenis: 'AKHIR', logo: LOGO_DEFAULT };
 function terapkanLogo(src) {
@@ -1563,9 +1569,18 @@ function cetak(html) {
   const k = KERTAS[kertasAktif()];
   let st = document.getElementById('gaya-kertas');
   if (!st) { st = document.createElement('style'); st.id = 'gaya-kertas'; document.head.appendChild(st); }
-  st.textContent = `@media print{@page{size:${k.size};margin:12mm}.paper.sampul .bingkai{min-height:${k.tinggi}px}}`;
+  st.textContent = `@media print{@page{size:${k.size};margin:12mm}#print-area .paper.sampul .bingkai{min-height:${k.tinggi}px}#print-area .paper.idsek{min-height:${k.tinggi}px}}`;
   const pa = $('#print-area'); pa.innerHTML = html;
-  $$('img.wm', pa).forEach(im => { im.onerror = () => { im.onerror = null; im.src = S.logo; }; });
+  // Watermark logo (ukuran sama seperti di layar) di SETIAP halaman cetak (elemen fixed diulang per halaman oleh browser),
+  // beserta pola teks nama sekolah memenuhi halaman sampai bawah. Sampul & identitas sekolah menutupinya.
+  const wm = $('.paper > img.wm', pa);
+  if (wm) {
+    const d = document.createElement('div'); d.id = 'wm-hal';
+    d.setAttribute('style', wm.parentElement.getAttribute('style') || '');
+    const im = document.createElement('img'); im.alt = ''; im.src = wm.getAttribute('src'); d.appendChild(im);
+    pa.prepend(d);
+  }
+  $$('img.wm, #wm-hal img', pa).forEach(im => { im.onerror = () => { im.onerror = null; im.src = S.logo; }; });
   const imgs = $$('img', pa).filter(im => !im.complete);
   Promise.race([Promise.all(imgs.map(im => new Promise(ok => { im.addEventListener('load', ok, { once: true }); im.addEventListener('error', ok, { once: true }); }))), new Promise(ok => setTimeout(ok, 2500))])
     .then(() => setTimeout(() => window.print(), 150));
